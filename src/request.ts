@@ -190,7 +190,7 @@ function buildUrl(uri: URL | string, queries?: RequestOptions["queries"]): URL {
   return url;
 }
 
-function combineSignals(
+function mergeSignals(
   a?: AbortSignal,
   b?: AbortSignal
 ): AbortSignal | undefined {
@@ -234,20 +234,22 @@ export async function request<T, S>(
     options?.timeout && options.timeout > 0
       ? AbortSignal.timeout(options.timeout)
       : undefined;
-  const signal = combineSignals(timeoutSignal, options?.signal);
+  const signal = mergeSignals(timeoutSignal, options?.signal);
 
   let response: Response;
 
+  const request = new Request(url, {
+    method,
+    headers,
+    credentials: options?.credentials ?? "include",
+    mode: options?.mode ?? "cors",
+    keepalive: !!options?.keepalive,
+    signal,
+    body: bodyInit,
+  });
+
   try {
-    response = await fetchImpl(url, {
-      method,
-      headers,
-      credentials: options?.credentials ?? "omit",
-      mode: options?.mode ?? "cors",
-      keepalive: !!options?.keepalive,
-      signal,
-      body: bodyInit,
-    });
+    response = await fetchImpl(request);
   } catch (err: any) {
     const { errorType, error } = classifyThrown(err);
     return fail(0, errorType, error, null, null, err);
